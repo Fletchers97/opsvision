@@ -75,30 +75,22 @@ func (g VerticalCylinder) CalculateMetrics(liquidLevelMM int64) (LiquidMetrics, 
 
 // VolumeAtLiquidHeightLiters returns the liquid volume at the supplied height.
 func (g VerticalCylinder) VolumeAtLiquidHeightLiters(liquidLevelMM int64) (float64, error) {
-	if err := g.Validate(); err != nil {
+	metrics, err := g.CalculateMetrics(liquidLevelMM)
+	if err != nil {
 		return 0, err
 	}
-	if liquidLevelMM < 0 || liquidLevelMM > g.InternalHeightMM {
-		return 0, fmt.Errorf("%w: level=%d mm, tank height=%d mm", ErrInvalidLiquidLevel, liquidLevelMM, g.InternalHeightMM)
-	}
 
-	radiusMM := float64(g.InternalDiameterMM) / 2
-	heightMM := float64(liquidLevelMM)
-	volumeMM3 := math.Pi * radiusMM * radiusMM * heightMM
-
-	return volumeMM3 / 1_000_000, nil
+	return metrics.VolumeLiters, nil
 }
 
 // FillPercentage returns the liquid height as a percentage of internal tank height.
 // For this MVP's vertical cylinder, a constant cross-section means height percentage
 // is also volume percentage.
 func (g VerticalCylinder) FillPercentage(liquidLevelMM int64) (float64, error) {
-	if err := g.Validate(); err != nil {
+	metrics, err := g.CalculateMetrics(liquidLevelMM)
+	if err != nil {
 		return 0, err
 	}
-	if liquidLevelMM < 0 || liquidLevelMM > g.InternalHeightMM {
-		return 0, fmt.Errorf("%w: level=%d mm, tank height=%d mm", ErrInvalidLiquidLevel, liquidLevelMM, g.InternalHeightMM)
-	}
 
-	return float64(liquidLevelMM) / float64(g.InternalHeightMM) * 100, nil
+	return metrics.FillPercentage, nil
 }
