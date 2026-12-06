@@ -115,3 +115,95 @@ func TestFillPercentageRejectsInvalidGeometry(t *testing.T) {
 		t.Fatalf("FillPercentage() error = %v, want ErrInvalidGeometry", err)
 	}
 }
+
+func TestCalculateMetrics(t *testing.T) {
+	geometry := VerticalCylinder{
+		InternalHeightMM:   10_000,
+		InternalDiameterMM: 2_523,
+	}
+
+	tests := []struct {
+		name               string
+		geometry           VerticalCylinder
+		liquidLevelMM      int64
+		wantVolumeLiters   float64
+		wantFillPercentage float64
+		wantErr            error
+	}{
+		{
+			name:               "normal measurement",
+			geometry:           geometry,
+			liquidLevelMM:      7_000,
+			wantVolumeLiters:   34_996.3235,
+			wantFillPercentage: 70,
+		},
+		{
+			name:               "empty tank",
+			geometry:           geometry,
+			liquidLevelMM:      0,
+			wantVolumeLiters:   0,
+			wantFillPercentage: 0,
+		},
+		{
+			name:               "full tank",
+			geometry:           geometry,
+			liquidLevelMM:      10_000,
+			wantVolumeLiters:   49_994.7479,
+			wantFillPercentage: 100,
+		},
+		{
+			name:          "negative liquid level",
+			geometry:      geometry,
+			liquidLevelMM: -1,
+			wantErr:       ErrInvalidLiquidLevel,
+		},
+		{
+			name:          "liquid level above tank",
+			geometry:      geometry,
+			liquidLevelMM: 10_001,
+			wantErr:       ErrInvalidLiquidLevel,
+		},
+		{
+			name: "invalid tank geometry",
+			geometry: VerticalCylinder{
+				InternalHeightMM:   0,
+				InternalDiameterMM: 2_523,
+			},
+			liquidLevelMM: 1_000,
+			wantErr:       ErrInvalidGeometry,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.geometry.CalculateMetrics(tt.liquidLevelMM)
+
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("error = %v, want %v", err, tt.wantErr)
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("CalculateMetrics() error = %v", err)
+			}
+
+			if math.Abs(got.VolumeLiters-tt.wantVolumeLiters) > 0.001 {
+				t.Errorf(
+					"VolumeLiters = %.4f, want %.4f",
+					got.VolumeLiters,
+					tt.wantVolumeLiters,
+				)
+			}
+
+			if math.Abs(got.FillPercentage-tt.wantFillPercentage) > 0.000001 {
+				t.Errorf(
+					"FillPercentage = %.6f, want %.6f",
+					got.FillPercentage,
+					tt.wantFillPercentage,
+				)
+			}
+		})
+	}
+}

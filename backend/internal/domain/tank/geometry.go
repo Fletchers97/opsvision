@@ -19,6 +19,12 @@ type VerticalCylinder struct {
 	InternalDiameterMM int64
 }
 
+// LiquidMetrics contains calculated values for the liquid inside a tank.
+type LiquidMetrics struct {
+	VolumeLiters   float64
+	FillPercentage float64
+}
+
 // Validate checks that the geometry has positive internal dimensions.
 func (g VerticalCylinder) Validate() error {
 	if g.InternalHeightMM <= 0 || g.InternalDiameterMM <= 0 {
@@ -39,6 +45,32 @@ func (g VerticalCylinder) GeometricCapacityLiters() (float64, error) {
 	volumeMM3 := math.Pi * radiusMM * radiusMM * heightMM
 
 	return volumeMM3 / 1_000_000, nil
+}
+
+// CalculateMetrics calculates liquid volume and fill percentage
+// after validating the tank geometry and liquid level.
+func (g VerticalCylinder) CalculateMetrics(liquidLevelMM int64) (LiquidMetrics, error) {
+	if err := g.Validate(); err != nil {
+		return LiquidMetrics{}, err
+	}
+
+	if liquidLevelMM < 0 || liquidLevelMM > g.InternalHeightMM {
+		return LiquidMetrics{}, fmt.Errorf(
+			"%w: level=%d mm, tank height=%d mm",
+			ErrInvalidLiquidLevel,
+			liquidLevelMM,
+			g.InternalHeightMM,
+		)
+	}
+
+	radiusMM := float64(g.InternalDiameterMM) / 2
+	heightMM := float64(liquidLevelMM)
+	volumeMM3 := math.Pi * radiusMM * radiusMM * heightMM
+
+	return LiquidMetrics{
+		VolumeLiters:   volumeMM3 / 1_000_000,
+		FillPercentage: float64(liquidLevelMM) / float64(g.InternalHeightMM) * 100,
+	}, nil
 }
 
 // VolumeAtLiquidHeightLiters returns the liquid volume at the supplied height.
